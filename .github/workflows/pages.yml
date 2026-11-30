@@ -1,0 +1,43 @@
+name: Pages
+# Build the demo from the pinned module and hash-checked examples, test the exact bundle offline in
+# Chromium, then publish it to GitHub Pages. Fixtures are generated here and never committed.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the audited module and the demo bundle
+        run: make demo
+      - name: Verify the bundle offline by keyboard before publishing
+        run: npx playwright install --with-deps chromium && node conformance/demo-test.mjs
+      - name: Serve files as they are
+        run: touch build/demo/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/demo
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

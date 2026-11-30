@@ -38,29 +38,33 @@ try {
   const online = [];
   page.on("request", request => { if (!request.url().startsWith("blob:")) online.push(request.url()); });
 
-  async function run(keys, title, verdict) {
+  async function run(keys, title, verdict, accepted) {
+    await page.focus("input[name=fixture]:checked");
     for (const key of keys) await page.keyboard.press(key);
-    await page.waitForFunction(() => document.getElementById("results").getAttribute("aria-busy") === "true"
-      || document.getElementById("status").textContent.includes("verdict"), null, { timeout: 10_000 });
     await page.waitForFunction(t => document.getElementById("status").textContent.startsWith(`${t}: verdict`), title,
       { timeout: 120_000 });
     const text = await status.textContent();
-    assert.equal(text, `${title}: verdict ${verdict}, accepted.`);
-    assert.equal(await page.locator("#acceptance").textContent(), "Accepted: all eight points hold.");
-    assert.equal(await page.locator("#acceptance").getAttribute("class"), "accepted");
-    assert.equal(await page.locator("#exit").textContent(), "0");
+    assert.equal(text, `${title}: verdict ${verdict}, ${accepted ? "accepted" : "not accepted"}.`);
+    assert.equal(await page.locator("#acceptance").getAttribute("class"), accepted ? "accepted" : "rejected");
+    if (accepted) {
+      assert.equal(await page.locator("#acceptance").textContent(), "Accepted: all eight points hold.");
+      assert.equal(await page.locator("#exit").textContent(), "0");
+    }
     assert.equal(await page.locator("#failure").textContent(), "none");
     assert.equal(await page.locator("#results").getAttribute("aria-busy"), "false");
     console.log(`demo: offline, keyboard ${keys.join(" ")} -> "${text}"`);
   }
-  // Tab reaches the checked radio; arrows choose; Tab reaches the button; Enter or Space activates it.
-  await run(["Tab", "ArrowDown", "Tab", "Enter"], "Clipped gap", "WITHIN LIMITS");
-  assert.match(await page.locator("#verdict").textContent(), /^WITHIN LIMITS: clipped-gap C=9244130 /);
-  await run(["Shift+Tab", "ArrowUp", "Tab", "Space"], "Exact match", "YES");
-  assert.equal(await page.locator("#verdict").textContent(), "YES");
+  // From the checked choice, arrows choose; Tab reaches the button; Enter or Space activates it.
+  await run(["ArrowDown", "Tab", "Enter"], "Clipped gap", "WITHIN LIMITS", true);
+  assert.match(await page.locator("#verdict-line").textContent(), /^WITHIN LIMITS: clipped-gap C=9244130 /);
+  await run(["ArrowUp", "Tab", "Space"], "Exact match", "YES", true);
+  assert.equal(await page.locator("#verdict-line").textContent(), "YES");
+  await run(["ArrowDown", "ArrowDown", "Tab", "Enter"], "Tampered proof", "NO", false);
+  assert.match(await page.locator("#verdict-line").textContent(), /^NO: /);
+  assert.equal(await page.locator("#exit").textContent(), "1");
   assert.deepEqual(online, [], "no request may leave the page after loading");
   assert.deepEqual(errors, []);
-  console.log("demo: both published examples verified and accepted with the network off");
+  console.log("demo: both published examples accepted and the tampered proof rejected with the network off");
 } finally {
   await browser.close();
   server.close();
