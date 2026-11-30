@@ -2,7 +2,7 @@
 // Build the offline demo bundle in build/demo from the audited module and hash-checked public examples.
 // Fixture bytes are generated here and never committed.
 
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { build } from "esbuild";
@@ -13,9 +13,13 @@ const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const lock = (file, key) => readFileSync(file, "utf8").match(new RegExp(`^${key}=(.+)$`, "m"))?.[1]?.trim();
 
 const FIXTURES = [
-  { id: "accepted-proof", title: "Exact match", policyArgs: [], policy: { kind: "exact-match" } },
   {
-    id: "accepted-proof-clipped-gap", title: "Clipped gap",
+    id: "accepted-proof", title: "Exact match", expect: "expect YES", policyArgs: [], policy: { kind: "exact-match" },
+    summary: "Each of 3 reply tokens and the next token is the model's top choice.",
+  },
+  {
+    id: "accepted-proof-clipped-gap", title: "Clipped gap", expect: "expect WITHIN LIMITS",
+    summary: "32 reply tokens within a clipped-gap cost bound; 4 are not the top choice.",
     policyArgs: ["-policy", "clipped-gap,9244130,323343,1,16,8"],
     policy: { kind: "clipped-gap", C: "9244130", theta: "323343", cap: "1", s: "16", sh: "8" },
   },
@@ -56,6 +60,9 @@ const manifest = {
   upstreamCommit: lock("upstream.lock", "FLASHPROVE_COMMIT"),
   moduleSha256,
   build: readFileSync("build/wasm/source.sha256", "ascii").trim(),
+  version: process.env.FPV_VERSION ?? "1.0.0",
+  // The SHA-256 of the DER public key that verifies release manifests (RELEASING.md).
+  releaseFingerprint: sha256(createPublicKey(readFileSync("release/signing-key.pub.pem")).export({ type: "spki", format: "der" })),
   fixtures,
 };
 writeFileSync(join(out, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);

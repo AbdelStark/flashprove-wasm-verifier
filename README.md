@@ -63,6 +63,10 @@ fixture=.upstream/FlashProve/examples/accepted-proof
 
 The call returns exit 0 and ends in `YES`. The CLI uses the same arguments and output streams as `cp_verify`. [CLI contract](docs/spec/02-public-api.md#cli)
 
+## Try it in your browser
+
+**https://abdelstark.github.io/flashprove-wasm-verifier/** verifies a stored FlashProve proof, a tampered copy of it, or a proof you load, entirely in the page. [Demo](demo/README.md)
+
 ## Use the library
 
 In Node, `verify(files, args)` runs the call on an in-memory map in a fresh worker. In a browser, `createVerifier` checks the module against the SHA-256 you trust before compiling it, and runs each call in a dedicated worker.
