@@ -96,18 +96,38 @@ function tampered(files: Files): Files {
   return copy;
 }
 
-function icon(kind: "ok" | "no" | "warn") {
-  const paths = { ok: "M5 12.5l4.5 4.5L19 7", no: "M6 6l12 12M18 6L6 18", warn: "M12 7v6m0 4h.01" };
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[kind]}"/></svg>`;
+const MARK = { pass: "M5 14l5 5L21 6", fail: "M6 6l14 14M20 6L6 20" };
+const svg = (tag: string, attrs: Record<string, string>) => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+};
+
+/** Without a record, show what was asked of the verifier, read from the files you hold. */
+function asked(run: Case): [string, string][] {
+  const request = run.files.get("/example.req");
+  const req = request ? words(request) : [];
+  const T = req.length - 2, r = req[T], e = req[T + 1];
+  const rows: [string, string][] = [["Record", "none: the verifier prints result-v1 only at exit 0 or 14"]];
+  if (T > 0 && r !== undefined && e !== undefined) {
+    rows.push(["Asked to check", r === T - 1 ? "only the next token y" : `positions ${r + 1}..${Math.min(e, T - 1)}${e === T ? " and the next token y" : ""}`]);
+    rows.push(["Request window", `r=${r}, e=${e}, T=${T}`]);
+  }
+  rows.push(["Policy asked", run.policy.kind === "clipped-gap" ? `clipped gap (C=${run.policy.C}, θ=${run.policy.theta}, cap=${run.policy.cap})` : "exact match"]);
+  rows.push(["Commitment", run.id ? `${run.id.slice(0, 16)}…` : "none given"]);
+  return rows;
 }
 
 function render(manifest: Manifest, run: Case, result: VerifyResult, elapsedMs: number) {
   const record = result.resultV1;
   const verdict = result.verdict;
   const kind = verdict === "YES" || verdict === "WITHIN LIMITS" ? "ok" : verdict === "NO" ? "no" : "warn";
-  const banner = $("banner");
-  banner.className = `banner ${kind}`;
-  $("badge").innerHTML = icon(kind);
+  $("grade").className = `grade ${kind}`;
+  const stamp = $("badge");
+  stamp.textContent = verdict === "WITHIN LIMITS" ? "Within limits" : verdict === "NOT-A-VERIFICATION" ? "Not a verification" : verdict ?? "No verdict";
+  stamp.className = `stamp${stamp.textContent.length > 4 ? " small" : ""}`;
+  void stamp.offsetWidth; // restart the slam for every new verdict
+  stamp.classList.add("landed");
   $("headline").textContent = verdict === "YES" ? "Proof verified"
     : verdict === "WITHIN LIMITS" ? "Proof verified within the policy's limits"
     : verdict === "NO" ? "Proof rejected"
@@ -125,7 +145,7 @@ function render(manifest: Manifest, run: Case, result: VerifyResult, elapsedMs: 
     ["Policy", record.policy === "clipped-gap" ? `clipped gap (C=${record.C}, θ=${record.theta}, cap=${record.cap})` : "exact match"],
     ["Proof of work", record.work === "0" ? "none counted" : `up to ${record.work} bits in ${record["work-rounds"]} rounds`],
     ["Commitment", `${record.id.slice(0, 16)}…`],
-  ] : [["Record", verdict === "NO" ? "none: a rejected call prints no result-v1 line" : "none"]]);
+  ] : asked(run));
 
   const request = run.files.get("/example.req"), token = run.files.get("/example.y");
   const req = request ? words(request) : [];
@@ -147,12 +167,18 @@ function render(manifest: Manifest, run: Case, result: VerifyResult, elapsedMs: 
   const acceptance = $("acceptance");
   acceptance.className = failed.length ? "rejected" : "accepted";
   acceptance.textContent = note;
-  $("rules").replaceChildren(...RULES.map(([rule, text]) => {
+  const rules = $("rules");
+  rules.classList.remove("drawing");
+  rules.replaceChildren(...RULES.map(([rule, text], index) => {
     const ok = !failed.includes(rule);
-    return element("li", { className: ok ? "pass" : "fail" },
-      element("span", { className: "mark", textContent: ok ? "✓" : "✗" }),
-      element("span", {}, `${text} `, element("small", { textContent: rule })));
+    const mark = svg("svg", { viewBox: "0 0 26 26", role: "img", "aria-label": ok ? "passed" : "failed" });
+    mark.append(svg("path", { d: ok ? MARK.pass : MARK.fail }));
+    const item = element("li", { className: ok ? "pass" : "fail" }, mark, element("span", {}, text, element("small", { textContent: rule })));
+    item.style.setProperty("--i", String(index));
+    return item;
   }));
+  void rules.offsetWidth;
+  rules.classList.add("drawing");
 
   $("stdout").textContent = new TextDecoder().decode(result.stdout) + (result.stderr.length ? `\n--- stderr ---\n${new TextDecoder().decode(result.stderr)}` : "");
   $("record").replaceChildren(...(record ? Object.entries(record) : [["record", "none"]]).map(([key, value]) =>
@@ -174,21 +200,53 @@ async function main() {
     return;
   }
   const { manifest, stored, verifier }: { manifest: Manifest; stored: Map<string, Files>; verifier: BrowserVerifier } = loaded;
-  $("module-chip").textContent = `cp_verify · module ${manifest.moduleSha256.slice(0, 12)}`;
+  $("module-chip").textContent = manifest.moduleSha256.slice(0, 12);
   $("release-version").textContent = `v${manifest.version}`;
   $("release-fingerprint").textContent = manifest.releaseFingerprint;
   $("footer-module").textContent = manifest.moduleSha256.slice(0, 16);
   $("footer-upstream").textContent = manifest.upstreamCommit.slice(0, 12);
 
-  // Stored proofs, plus a tampered copy of the first.
+  // Tabs: the stored proofs, a tampered copy of the first, and your own.
   const exact = manifest.fixtures[0];
-  const options = [...manifest.fixtures.map(fixture => ({ value: fixture.id, title: fixture.title, summary: fixture.summary, expect: fixture.expect })),
-    { value: TAMPERED, title: "Tampered proof", summary: `The ${exact.title.toLowerCase()} proof with one byte flipped.`, expect: "expect NO" }];
-  $("choices").replaceChildren(...options.map((option, index) => element("label", { className: "choice" },
+  const flipped = Math.floor(stored.get(exact.id)!.get("/example.proof")!.length / 2);
+  const options = [
+    ...manifest.fixtures.map(fixture => ({ value: fixture.id, title: fixture.title, note: fixture.expect.replace("expect ", "") })),
+    { value: TAMPERED, title: "Tampered", note: "NO" },
+    { value: "custom", title: "Your proof", note: "upload" },
+  ];
+  $("choices").replaceChildren(...options.map((option, index) => element("label", { className: "tab" },
     element("input", { type: "radio", name: "fixture", value: option.value, checked: index === 0 }),
-    element("b", { textContent: option.title }), element("small", { textContent: option.summary }),
-    element("span", { className: "expect", textContent: option.expect }))));
+    option.title, element("small", { textContent: option.note }))));
   $<HTMLFieldSetElement>("fixtures").disabled = false;
+  const showSheet = () => {
+    const choice = (document.querySelector("input[name=fixture]:checked") as HTMLInputElement).value;
+    $("published-panel").hidden = choice === "custom";
+    $("custom-panel").hidden = choice !== "custom";
+    $("verify-label").textContent = choice === "custom" ? "Verify your proof" : "Verify this proof";
+    if (choice === "custom") return;
+    const fixture = choice === TAMPERED ? exact : manifest.fixtures.find(item => item.id === choice)!;
+    const files = stored.get(fixture.id)!;
+    const req = words(files.get("/example.req")!);
+    const T = req.length - 2, r = req[T], e = req[T + 1];
+    const tokens = r === T - 1 ? "only the next token y" : `positions ${r + 1}..${Math.min(e, T - 1)}${e === T ? " and the next token y" : ""}`;
+    const size = [...files.values()].reduce((sum, bytes) => sum + bytes.length, 0);
+    const proof = files.get("/example.proof")!;
+    $("sheet-title").textContent = choice === TAMPERED ? "One flipped byte" : fixture.title;
+    $("sheet-summary").textContent = choice === TAMPERED
+      ? `The ${exact.title.toLowerCase()} proof with a single bit changed in the middle of the proof file. Everything else is identical.`
+      : fixture.summary;
+    const expect = element("span", { className: `expect ${choice === TAMPERED ? "fail" : "pass"}`, textContent: choice === TAMPERED ? "NO" : fixture.expect.replace("expect ", "") });
+    const facts = $("sheet-facts");
+    facts.replaceChildren(...([
+      ["Checks", tokens],
+      ["Policy", fixture.policy.kind === "clipped-gap" ? `clipped gap, C=${fixture.policy.C}, θ=${fixture.policy.theta}, cap=${fixture.policy.cap}` : "exact match"],
+      ...(choice === TAMPERED ? [["Changed", `byte ${flipped.toLocaleString("en")} of example.proof: 0x${proof[flipped].toString(16).padStart(2, "0")} → 0x${(proof[flipped] ^ 1).toString(16).padStart(2, "0")}`]] : []),
+      ["Files", `${files.size} files, ${mib(size)}, from examples/${fixture.id}`],
+    ] as [string, string][]).flatMap(([term, value]) => [element("dt", { textContent: term }), element("dd", { textContent: value })]),
+    element("dt", { textContent: "Expect" }), element("dd", {}, expect));
+  };
+  for (const input of document.querySelectorAll<HTMLInputElement>("input[name=fixture]")) input.addEventListener("change", showSheet);
+  showSheet();
 
   // Your proof: uploaded files override a stored commitment's files.
   const base = $<HTMLSelectElement>("base");
@@ -220,9 +278,11 @@ async function main() {
     const shown = [...REQUIRED, ...(leaves.length ? leaves : ["/ivk/leaf/<n>.bin"])];
     $("roles").replaceChildren(...shown.map(path => {
       const source = uploaded.has(path) ? "user" : merged.has(path) ? "base" : "";
-      return element("div", { className: "role" }, element("span", { className: `dot ${source}` }),
+      const row = element("div", { className: "role" }, element("span", { className: `dot ${source}` }),
         element("code", { textContent: path.slice(1) }),
         element("span", { textContent: source === "user" ? `yours, ${mib(uploaded.get(path)!.length)}` : source === "base" ? "stored" : "missing" }));
+      if (!source) row.classList.add("missing");
+      return row;
     }));
     const hint = $("ignored");
     hint.hidden = ignored.length === 0;
@@ -268,21 +328,14 @@ async function main() {
     drop.classList.remove("over");
     if (event.dataTransfer?.files) void addFiles(event.dataTransfer.files);
   });
-  for (const input of document.querySelectorAll<HTMLInputElement>("input[name=source]")) {
-    input.addEventListener("change", () => {
-      const custom = input.value === "custom" && input.checked;
-      $("published-panel").hidden = custom;
-      $("custom-panel").hidden = !custom;
-    });
-  }
   syncBase();
 
   button.disabled = false;
-  progress.parentElement!.hidden = true;
+  progress.style.width = "100%";
   status.textContent = "Ready. Everything is loaded; the network is no longer needed.";
 
   const currentCase = (): Case | string => {
-    const custom = (document.querySelector("input[name=source]:checked") as HTMLInputElement).value === "custom";
+    const custom = (document.querySelector("input[name=fixture]:checked") as HTMLInputElement).value === "custom";
     if (!custom) {
       const choice = (document.querySelector("input[name=fixture]:checked") as HTMLInputElement).value;
       const fixture = choice === TAMPERED ? exact : manifest.fixtures.find(item => item.id === choice)!;
@@ -333,7 +386,7 @@ async function main() {
     results.setAttribute("aria-busy", "false");
     button.disabled = false;
     button.setAttribute("aria-busy", "false");
-    $("verify-label").textContent = "Verify";
+    $("verify-label").textContent = (document.querySelector("input[name=fixture]:checked") as HTMLInputElement).value === "custom" ? "Verify your proof" : "Verify this proof";
     const accepted = $("acceptance").className === "accepted";
     status.textContent = `${run.label}: verdict ${result.verdict ?? "none"}, ${accepted ? "accepted" : "not accepted"}.`;
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) results.scrollIntoView({ behavior: "smooth", block: "nearest" });
