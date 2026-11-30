@@ -51,6 +51,16 @@ const fixtures = FIXTURES.map(fixture => {
 
 cpSync("build/wasm/cp_verify.wasm", join(out, "cp_verify.wasm"));
 cpSync("demo/index.html", join(out, "index.html"));
+// Self-hosted fonts (OFL-1.1), so the page makes no third-party request.
+const fonts = {
+  "bricolage-grotesque.woff2": "node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2",
+  "jetbrains-mono-400.woff2": "node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2",
+  "jetbrains-mono-700.woff2": "node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2",
+  "LICENSE-bricolage-grotesque.txt": "node_modules/@fontsource-variable/bricolage-grotesque/LICENSE",
+  "LICENSE-jetbrains-mono.txt": "node_modules/@fontsource/jetbrains-mono/LICENSE",
+};
+mkdirSync(join(out, "fonts"), { recursive: true });
+for (const [name, source] of Object.entries(fonts)) cpSync(source, join(out, "fonts", name));
 const bundle = { bundle: true, format: "esm", target: "es2022", legalComments: "inline", logLevel: "warning" };
 await build({ ...bundle, entryPoints: ["host/browser-worker.ts"], outfile: join(out, "worker.js") });
 await build({ ...bundle, entryPoints: ["demo/demo.ts"], outfile: join(out, "demo.js") });
