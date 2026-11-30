@@ -15,14 +15,14 @@ type Files = Map<string, Uint8Array>;
 type Case = Readonly<{ label: string; files: Files; id: string; policy: AcceptanceExpectations["policy"]; provenance: string }>;
 
 const RULES: readonly (readonly [AcceptanceRule, string])[] = [
-  ["verifier", "Trusted module and source build"],
-  ["files", "Request and token are the bytes you hold"],
-  ["id", "Commitment ID passed and printed back"],
-  ["verdict", "Exit 0 with the expected last line"],
-  ["coverage", "Range, tokens, y and policy as expected"],
-  ["work", "Proof-of-work lines consistent with your choice"],
-  ["commitment", "Pinned commitment wording, theorem accepted"],
-  ["completion", "Reply completeness (not required here)"],
+  ["verifier", "Wasm binary and source build match the pin"],
+  ["files", "Request and output token match your local bytes"],
+  ["id", "Verifier ran with your commitment ID and echoed it back"],
+  ["verdict", "Exited 0 with the expected verdict line"],
+  ["coverage", "Token range, next token y, and policy match"],
+  ["work", "Proof-of-work lines match your setting"],
+  ["commitment", "Commitment line matches and theorem is accepted"],
+  ["completion", "Full reply check (skipped in this demo)"],
 ];
 const TAMPERED = "tampered";
 const REQUIRED = ["/config/policy.txt", "/config/KL.bin", "/config/layout.txt", "/ivk/key.bin", "/example.req", "/example.y", "/example.proof"];
@@ -108,13 +108,13 @@ function asked(run: Case): [string, string][] {
   const request = run.files.get("/example.req");
   const req = request ? words(request) : [];
   const T = req.length - 2, r = req[T], e = req[T + 1];
-  const rows: [string, string][] = [["Record", "none: the verifier prints result-v1 only at exit 0 or 14"]];
+  const rows: [string, string][] = [["Record", "none (cp_verify only prints result-v1 on exit 0 or 14)"]];
   if (T > 0 && r !== undefined && e !== undefined) {
-    rows.push(["Asked to check", r === T - 1 ? "only the next token y" : `positions ${r + 1}..${Math.min(e, T - 1)}${e === T ? " and the next token y" : ""}`]);
+    rows.push(["Requested range", r === T - 1 ? "only the next token y" : `positions ${r + 1}..${Math.min(e, T - 1)}${e === T ? " and the next token y" : ""}`]);
     rows.push(["Request window", `r=${r}, e=${e}, T=${T}`]);
   }
-  rows.push(["Policy asked", run.policy.kind === "clipped-gap" ? `clipped gap (C=${run.policy.C}, θ=${run.policy.theta}, cap=${run.policy.cap})` : "exact match"]);
-  rows.push(["Commitment", run.id ? `${run.id.slice(0, 16)}…` : "none given"]);
+  rows.push(["Policy", run.policy.kind === "clipped-gap" ? `clipped gap (C=${run.policy.C}, θ=${run.policy.theta}, cap=${run.policy.cap})` : "exact match"]);
+  rows.push(["Commitment", run.id ? `${run.id.slice(0, 16)}…` : "none"]);
   return rows;
 }
 
@@ -129,7 +129,7 @@ function render(manifest: Manifest, run: Case, result: VerifyResult, elapsedMs: 
   void stamp.offsetWidth; // restart the slam for every new verdict
   stamp.classList.add("landed");
   $("headline").textContent = verdict === "YES" ? "Proof verified"
-    : verdict === "WITHIN LIMITS" ? "Proof verified within the policy's limits"
+    : verdict === "WITHIN LIMITS" ? "Passed within policy limits"
     : verdict === "NO" ? "Proof rejected"
     : verdict === "NOT CHECKED" ? "Not checked" : verdict === "NOT-A-VERIFICATION" ? "Not a verification" : "No verdict";
   $("verdict-line").textContent = result.stdoutLines.at(-1) ?? "(no output)";
@@ -196,7 +196,7 @@ async function main() {
   try {
     loaded = await preload();
   } catch (error) {
-    status.textContent = `The page could not load the verifier: ${error instanceof Error ? error.message : String(error)}`;
+    status.textContent = `Could not load the verifier: ${error instanceof Error ? error.message : String(error)}`;
     return;
   }
   const { manifest, stored, verifier }: { manifest: Manifest; stored: Map<string, Files>; verifier: BrowserVerifier } = loaded;
@@ -231,16 +231,16 @@ async function main() {
     const tokens = r === T - 1 ? "only the next token y" : `positions ${r + 1}..${Math.min(e, T - 1)}${e === T ? " and the next token y" : ""}`;
     const size = [...files.values()].reduce((sum, bytes) => sum + bytes.length, 0);
     const proof = files.get("/example.proof")!;
-    $("sheet-title").textContent = choice === TAMPERED ? "One flipped byte" : fixture.title;
+    $("sheet-title").textContent = choice === TAMPERED ? "One bit flipped" : fixture.title;
     $("sheet-summary").textContent = choice === TAMPERED
-      ? `The ${exact.title.toLowerCase()} proof with a single bit changed in the middle of the proof file. Everything else is identical.`
+      ? `Same as the ${exact.title.toLowerCase()} example, except one bit is flipped halfway through the proof file.`
       : fixture.summary;
     const expect = element("span", { className: `expect ${choice === TAMPERED ? "fail" : "pass"}`, textContent: choice === TAMPERED ? "NO" : fixture.expect.replace("expect ", "") });
     const facts = $("sheet-facts");
     facts.replaceChildren(...([
       ["Checks", tokens],
       ["Policy", fixture.policy.kind === "clipped-gap" ? `clipped gap, C=${fixture.policy.C}, θ=${fixture.policy.theta}, cap=${fixture.policy.cap}` : "exact match"],
-      ...(choice === TAMPERED ? [["Changed", `byte ${flipped.toLocaleString("en")} of example.proof: 0x${proof[flipped].toString(16).padStart(2, "0")} → 0x${(proof[flipped] ^ 1).toString(16).padStart(2, "0")}`]] : []),
+      ...(choice === TAMPERED ? [["Changed", `byte ${flipped.toLocaleString("en")} of example.proof: 0x${proof[flipped].toString(16).padStart(2, "0")} -> 0x${(proof[flipped] ^ 1).toString(16).padStart(2, "0")}`]] : []),
       ["Files", `${files.size} files, ${mib(size)}, from examples/${fixture.id}`],
     ] as [string, string][]).flatMap(([term, value]) => [element("dt", { textContent: term }), element("dd", { textContent: value })]),
     element("dt", { textContent: "Expect" }), element("dd", {}, expect));
@@ -251,7 +251,7 @@ async function main() {
   // Your proof: uploaded files override a stored commitment's files.
   const base = $<HTMLSelectElement>("base");
   base.replaceChildren(...manifest.fixtures.map(fixture => element("option", { value: fixture.id, textContent: `${fixture.title} (examples/${fixture.id})` })),
-    element("option", { value: "", textContent: "Nothing: I supply every file" }));
+    element("option", { value: "", textContent: "None (use only my files)" }));
   const commitment = $<HTMLInputElement>("commitment");
   const uploaded: Files = new Map();
   const ignored: string[] = [];
@@ -308,7 +308,7 @@ async function main() {
       else uploaded.set(role, bytes);
     }
     renderRoles();
-    status.textContent = `${uploaded.size} file${uploaded.size === 1 ? "" : "s"} of yours loaded.`;
+    status.textContent = `Loaded ${uploaded.size} file${uploaded.size === 1 ? "" : "s"}.`;
   };
   base.addEventListener("change", syncBase);
   for (const input of document.querySelectorAll<HTMLInputElement>("input[name=policy]")) input.addEventListener("change", syncPolicy);
@@ -319,7 +319,7 @@ async function main() {
       input.value = "";
     });
   }
-  $("clear-files").addEventListener("click", () => { uploaded.clear(); ignored.length = 0; renderRoles(); status.textContent = "Cleared your files."; });
+  $("clear-files").addEventListener("click", () => { uploaded.clear(); ignored.length = 0; renderRoles(); status.textContent = "Cleared uploaded files."; });
   const drop = $("drop");
   drop.addEventListener("dragover", event => { event.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
@@ -332,7 +332,7 @@ async function main() {
 
   button.disabled = false;
   progress.style.width = "100%";
-  status.textContent = "Ready. Everything is loaded; the network is no longer needed.";
+  status.textContent = "Ready. Everything is loaded and runs offline.";
 
   const currentCase = (): Case | string => {
     const custom = (document.querySelector("input[name=fixture]:checked") as HTMLInputElement).value === "custom";
@@ -348,13 +348,13 @@ async function main() {
     if (missing.length) return `Missing ${missing.map(path => path.slice(1)).join(", ")}.`;
     if (![...files.keys()].some(path => path.startsWith("/ivk/leaf/"))) return "Missing a leaf file (ivk/leaf/<n>.bin).";
     const id = commitment.value.trim().toLowerCase();
-    if (!/^[0-9a-f]{64}$/.test(id)) return "Enter the commitment ID as 64 hexadecimal digits.";
+    if (!/^[0-9a-f]{64}$/.test(id)) return "Commitment ID must be 64 hex characters.";
     const clipped = (document.querySelector("input[name=policy]:checked") as HTMLInputElement).value === "clipped-gap";
     let policy: AcceptanceExpectations["policy"] = { kind: "exact-match" };
     if (clipped) {
       const values = Object.fromEntries([...document.querySelectorAll<HTMLInputElement>("#policy-values input")].map(input => [input.dataset.key!, input.value.trim()]));
       if (!["C", "theta", "cap", "s"].every(key => /^(0|[1-9][0-9]{0,19})$/.test(values[key] ?? "")) || values.sh !== "8") {
-        return "Clipped gap needs whole numbers for C, theta, cap and s, and sh = 8.";
+        return "Clipped gap needs whole numbers for C, theta, cap, and s, with sh = 8.";
       }
       policy = { kind: "clipped-gap", C: values.C, theta: values.theta, cap: values.cap, s: values.s, sh: "8" };
     }
@@ -375,9 +375,9 @@ async function main() {
     button.setAttribute("aria-busy", "true");
     $("verify-label").textContent = "Verifying…";
     results.setAttribute("aria-busy", "true");
-    status.textContent = `Verifying ${run.label} in a worker…`;
+    status.textContent = `Running ${run.label} in a worker…`;
     const started = performance.now();
-    const tick = setInterval(() => { status.textContent = `Verifying ${run.label} in a worker… ${((performance.now() - started) / 1000).toFixed(1)} s`; }, 200);
+    const tick = setInterval(() => { status.textContent = `Running ${run.label} in a worker… ${((performance.now() - started) / 1000).toFixed(1)} s`; }, 200);
     const result = await verifier.verify(run.files, args);
     clearInterval(tick);
     const elapsed = performance.now() - started;

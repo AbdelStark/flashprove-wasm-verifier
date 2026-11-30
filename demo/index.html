@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Check an LLM inference proof in your browser</title>
-<meta name="description" content="Run FlashProve's own verifier, compiled to WebAssembly, on a stored proof, a tampered one, or yours. Nothing leaves the page.">
-<meta property="og:title" content="Check an LLM inference proof in your browser">
-<meta property="og:description" content="FlashProve's cp_verify compiled to WebAssembly, unchanged. Hand in a proof; watch it get marked.">
+<title>Verify an LLM inference proof in your browser</title>
+<meta name="description" content="Run FlashProve's C++ verifier (cp_verify) directly in your browser via WebAssembly. Try a sample proof, a tampered one, or upload your own. Nothing leaves your machine.">
+<meta property="og:title" content="Verify an LLM inference proof in your browser">
+<meta property="og:description" content="Run FlashProve's cp_verify directly in your browser via WebAssembly. Pick a sample proof or drop your own files. Nothing gets uploaded.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://abdelstark.github.io/flashprove-wasm-verifier/">
 <meta name="theme-color" content="#ffe14d">
@@ -274,12 +274,12 @@
 <main class="wrap">
   <section class="desk" aria-labelledby="title">
     <div>
-      <h1 id="title">Check an LLM inference proof <mark>in your browser.</mark></h1>
-      <p class="lead">A FlashProve proof says each covered reply token was the committed model's choice. Hand one in, and FlashProve's own verifier, compiled to WebAssembly unchanged, marks it right here. Your files never leave the page.</p>
+      <h1 id="title">Verify an LLM inference proof <mark>in your browser.</mark></h1>
+      <p class="lead">FlashProve proves that the tokens an LLM returned actually came from the model it committed to. This page runs FlashProve's C++ verifier in your browser via WebAssembly. Pick a sample proof or drop your own files. Nothing gets uploaded.</p>
       <ul class="claims">
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#d1fadf" stroke="#0b0b0f" stroke-width="2.5"/><path d="M6.5 12.5l3.5 3.5 7.5-8.5" fill="none" stroke="#0b0b0f" stroke-width="3"/></svg><div><b>The same verdicts as native</b><span>Every published call, 99 altered proofs and 1,000 fuzz seeds match the C++ build.</span></div></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#d1fadf" stroke="#0b0b0f" stroke-width="2.5"/><path d="M6.5 12.5l3.5 3.5 7.5-8.5" fill="none" stroke="#0b0b0f" stroke-width="3"/></svg><div><b>Pinned before it runs</b><span>The module's SHA-256, <code id="module-chip">checking…</code>, is checked before it is compiled.</span></div></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#fee4e2" stroke="#0b0b0f" stroke-width="2.5"/><path d="M7.5 7.5l9 9M16.5 7.5l-9 9" fill="none" stroke="#0b0b0f" stroke-width="3"/></svg><div><b>A pass is not acceptance</b><span>Upstream's eight acceptance points are marked separately from the verdict.</span></div></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#d1fadf" stroke="#0b0b0f" stroke-width="2.5"/><path d="M6.5 12.5l3.5 3.5 7.5-8.5" fill="none" stroke="#0b0b0f" stroke-width="3"/></svg><div><b>Same verdicts as native C++</b><span>Tested against every upstream example, 99 altered proofs, and 1,000 fuzz seeds.</span></div></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#d1fadf" stroke="#0b0b0f" stroke-width="2.5"/><path d="M6.5 12.5l3.5 3.5 7.5-8.5" fill="none" stroke="#0b0b0f" stroke-width="3"/></svg><div><b>Binary hash checked first</b><span>The page hashes the wasm module (<code id="module-chip">checking…</code>) and refuses to compile it if it does not match.</span></div></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" fill="#fee4e2" stroke="#0b0b0f" stroke-width="2.5"/><path d="M7.5 7.5l9 9M16.5 7.5l-9 9" fill="none" stroke="#0b0b0f" stroke-width="3"/></svg><div><b>A YES verdict is only step one</b><span>The verifier only checks the proof math. All eight of FlashProve's acceptance checks are shown separately.</span></div></li>
       </ul>
     </div>
 
@@ -291,15 +291,15 @@
 
       <div class="sheet-body">
         <div id="published-panel">
-          <h2 class="sheet-title" id="sheet-title">Loading the proofs…</h2>
-          <p class="sheet-summary" id="sheet-summary">The module, the worker and the stored proofs load once; after that the page needs no network.</p>
+          <h2 class="sheet-title" id="sheet-title">Loading sample proofs…</h2>
+          <p class="sheet-summary" id="sheet-summary">Once the wasm binary, worker, and sample proofs load, everything runs locally with no network access.</p>
           <dl class="facts" id="sheet-facts"></dl>
         </div>
 
         <div id="custom-panel" hidden>
-          <h2 class="sheet-title">Hand in your own proof</h2>
+          <h2 class="sheet-title">Verify your own proof</h2>
           <div class="drop" id="drop">
-            <p>Drop a proof folder (<code>config/</code>, <code>ivk/</code>, <code>*.req</code>, <code>*.y</code>, <code>*.proof</code>, <code>ID.txt</code>), or just the files you have.</p>
+            <p>Drop a proof folder (<code>config/</code>, <code>ivk/</code>, <code>*.req</code>, <code>*.y</code>, <code>*.proof</code>, <code>ID.txt</code>) or pick individual files.</p>
             <div class="buttons">
               <label class="btn">Choose files<input id="pick-files" type="file" multiple class="sr-only"></label>
               <label class="btn">Choose a folder<input id="pick-folder" type="file" webkitdirectory multiple class="sr-only"></label>
@@ -310,15 +310,15 @@
           <p class="hint" id="ignored" hidden></p>
           <div class="fields">
             <div class="field wide">
-              <label for="base">Files you do not hand in come from</label>
+              <label for="base">Fill in missing files from</label>
               <select id="base"></select>
             </div>
             <div class="field wide">
-              <label for="commitment">Commitment ID, from a source you trust</label>
-              <input id="commitment" type="text" spellcheck="false" autocomplete="off" maxlength="64" placeholder="64 hexadecimal digits">
+              <label for="commitment">Trusted commitment ID</label>
+              <input id="commitment" type="text" spellcheck="false" autocomplete="off" maxlength="64" placeholder="64 hex characters">
             </div>
             <div class="field wide">
-              <span class="label" id="policy-label">Policy you accept</span>
+              <span class="label" id="policy-label">Accepted policy</span>
               <div class="toggle" role="radiogroup" aria-labelledby="policy-label">
                 <label><input type="radio" name="policy" value="exact-match" checked> Exact match</label>
                 <label><input type="radio" name="policy" value="clipped-gap"> Clipped gap</label>
@@ -332,7 +332,7 @@
               </div>
             </div>
           </div>
-          <p class="hint">Files up to 64 MiB each and 128 MiB in all. The full-size proofs need about 3.5 GiB of WebAssembly memory, which some browsers refuse.</p>
+          <p class="hint">Up to 64 MiB per file, 128 MiB total. Full-size proofs need about 3.5 GiB of WebAssembly memory, which some browsers refuse.</p>
         </div>
       </div>
 
@@ -341,7 +341,7 @@
       </div>
       <div class="statusline">
         <div class="meter" id="progress" aria-hidden="true"><div></div></div>
-        <p id="status" role="status" aria-live="polite">Loading the verifier…</p>
+        <p id="status" role="status" aria-live="polite">Loading verifier…</p>
       </div>
     </form>
   </section>
@@ -357,7 +357,7 @@
         <div class="numbers">
           <div><b id="exit"></b><span>Exit</span></div>
           <div><b id="elapsed"></b><span>Time</span></div>
-          <div><b id="failure"></b><span>Host fault</span></div>
+          <div><b id="failure"></b><span>Host error</span></div>
         </div>
       </div>
       <section aria-labelledby="h-coverage">
@@ -365,22 +365,22 @@
         <dl class="kv" id="coverage"></dl>
       </section>
       <section aria-labelledby="h-acceptance">
-        <h2 id="h-acceptance">Would you accept it?</h2>
+        <h2 id="h-acceptance">Acceptance checks</h2>
         <p id="acceptance"></p>
         <ul class="rules" id="rules"></ul>
       </section>
     </div>
     <div class="working">
       <details>
-        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" fill="none" stroke="#0b0b0f" stroke-width="3.5" stroke-linecap="square"/></svg>Verifier output<small>stdout and stderr, byte for byte</small></summary>
+        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" fill="none" stroke="#0b0b0f" stroke-width="3.5" stroke-linecap="square"/></svg>Verifier output<small>raw stdout and stderr</small></summary>
         <div class="detail-body"><pre class="out" id="stdout"></pre></div>
       </details>
       <details>
-        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" fill="none" stroke="#0b0b0f" stroke-width="3.5" stroke-linecap="square"/></svg>The <code>result-v1</code> record<small>the line for programs</small></summary>
+        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" fill="none" stroke="#0b0b0f" stroke-width="3.5" stroke-linecap="square"/></svg><code>result-v1</code> record<small>parsed summary line</small></summary>
         <div class="detail-body"><table class="record"><tbody id="record"></tbody></table></div>
       </details>
       <details>
-        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" fill="none" stroke="#0b0b0f" stroke-width="3.5" stroke-linecap="square"/></svg>Provenance<small>what ran, on what</small></summary>
+        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" fill="none" stroke="#0b0b0f" stroke-width="3.5" stroke-linecap="square"/></svg>Provenance<small>build hashes and commit</small></summary>
         <div class="detail-body"><dl class="kv" id="provenance"></dl></div>
       </details>
     </div>
@@ -389,19 +389,19 @@
   <section class="how" aria-labelledby="how-title">
     <h2 id="how-title">What happens when you press verify</h2>
     <div class="pipeline">
-      <div class="node"><b>Your files, copied</b><p>Copied into the call before anything runs. Your buffers stay untouched.</p></div>
+      <div class="node"><b>Copy inputs</b><p>Your files are copied into the worker before anything runs, leaving the original buffers untouched.</p></div>
       <div class="arrow" aria-hidden="true"><svg viewBox="0 0 32 20"><path d="M1 10h26M20 3l8 7-8 7" fill="none" stroke="#0b0b0f" stroke-width="3.5"/></svg></div>
-      <div class="node stages"><b>Upstream's C++, in WebAssembly</b>
+      <div class="node stages"><b>Run cp_verify in WebAssembly</b>
         <div class="stage">key stage <code>fresh memory</code></div>
         <div class="stage">leaf stage <code>fresh memory</code></div>
         <div class="stage">request stage <code>fresh memory</code></div>
       </div>
       <div class="arrow" aria-hidden="true"><svg viewBox="0 0 32 20"><path d="M1 10h26M20 3l8 7-8 7" fill="none" stroke="#0b0b0f" stroke-width="3.5"/></svg></div>
-      <div class="node"><b>A verdict, or no verdict</b><p>A trap, a limit or a changed module ends in <code>NOT CHECKED</code>, never in a pass.</p></div>
+      <div class="node"><b>Fail closed</b><p>A wasm trap, memory limit, or bad module hash returns <code>NOT CHECKED</code>. Failures never turn into a pass.</p></div>
       <div class="arrow" aria-hidden="true"><svg viewBox="0 0 32 20"><path d="M1 10h26M20 3l8 7-8 7" fill="none" stroke="#0b0b0f" stroke-width="3.5"/></svg></div>
-      <div class="node decide"><b>Then you decide</b><p>Acceptance needs your own commitment ID, tokens and policy, held before the reply.</p></div>
+      <div class="node decide"><b>Check your own terms</b><p>Acceptance still depends on the commitment ID, tokens, and policy you expected before the reply arrived.</p></div>
     </div>
-    <p class="pipenote">Each stage runs in a new WebAssembly instance, forked by deterministic replay, inside a dedicated worker, so the page keeps responding. The same build passes byte-for-byte comparison against the native verifier in CI on every change.</p>
+    <p class="pipenote">FlashProve normally forks a separate process for each stage. WebAssembly has no <code>fork()</code>, so the worker spins up a fresh wasm instance per stage and replays deterministically up to the fork point. That keeps the tab responsive, and CI compares this exact wasm build byte for byte against native <code>cp_verify</code> on every change.</p>
   </section>
 </main>
 

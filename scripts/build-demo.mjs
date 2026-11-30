@@ -15,11 +15,11 @@ const lock = (file, key) => readFileSync(file, "utf8").match(new RegExp(`^${key}
 const FIXTURES = [
   {
     id: "accepted-proof", title: "Exact match", expect: "expect YES", policyArgs: [], policy: { kind: "exact-match" },
-    summary: "Each of 3 reply tokens and the next token is the model's top choice.",
+    summary: "Checks 3 reply tokens plus the next token. Every one is the model's top choice.",
   },
   {
     id: "accepted-proof-clipped-gap", title: "Clipped gap", expect: "expect WITHIN LIMITS",
-    summary: "32 reply tokens within a clipped-gap cost bound; 4 are not the top choice.",
+    summary: "Checks 32 reply tokens against a clipped-gap cost bound. 4 of them are not the model's top choice.",
     policyArgs: ["-policy", "clipped-gap,9244130,323343,1,16,8"],
     policy: { kind: "clipped-gap", C: "9244130", theta: "323343", cap: "1", s: "16", sh: "8" },
   },
